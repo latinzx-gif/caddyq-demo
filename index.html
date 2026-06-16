@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CaddyQ (แคดดี้คิว) - ตารางงานกอล์ฟ และจับคู่แคดดี้อัจฉริยะ</title>
+  <!-- Google Fonts for Luxury, Clean & Readable vibes: Montserrat & IBM Plex Sans Thai -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Montserrat:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+
+  <!-- LOGIN GATE SCREEN OVERLAY -->
+  <div id="loginGate" class="login-gate-overlay" style="display: flex;">
+    <div class="login-card">
+      <div class="logo-group mb-3" style="justify-content: center; flex-direction: column; align-items: center; gap: 8px;">
+        <img src="assets/logo_caddy_q.png" alt="CaddyQ Logo" class="logo-img logo-img-large">
+        <h1 class="logo-text" style="font-size: 32px; margin: 0;">CaddyQ</h1>
+      </div>
+      <p class="login-desc text-center mb-3">ยินดีต้อนรับสู่ระบบจัดตารางคิวงานและจับคู่แคดดี้อัจฉริยะ<br>กรุณาเลือกประเภทการเข้าใช้งาน</p>
+      
+      <div class="login-tabs">
+        <button id="loginTabGolfer" class="login-tab-btn active">🏌️‍♂️ สำหรับนักกอล์ฟ</button>
+        <button id="loginTabCaddy" class="login-tab-btn">🌸 สำหรับแคดดี้</button>
+      </div>
+      
+      <!-- Golfer login form -->
+      <form id="golferLoginForm" class="login-form-panel active">
+        <div class="filter-group mb-2">
+          <label class="filter-label">👤 ระบุชื่อของคุณ (เพื่อใช้จองคิว)</label>
+          <input type="text" id="loginGolferName" class="filter-input" placeholder="เช่น คุณ สมชาย" required>
+        </div>
+        <div class="filter-group mb-3">
+          <label class="filter-label">📞 เบอร์โทรศัพท์ (สำหรับยืนยันคิวงาน)</label>
+          <input type="tel" id="loginGolferPhone" class="filter-input" placeholder="เช่น 089-xxxxxxx">
+        </div>
+        <button type="submit" class="btn-primary" style="width: 100%;">เข้าสู่ระบบนักกอล์ฟ</button>
+      </form>
+      
+      <!-- Caddy login form -->
+      <div id="caddyLoginForm" class="login-form-panel">
+        <div class="filter-group mb-3">
+          <label class="filter-label">🌸 เลือกบัญชีแคดดี้เพื่อเข้าใช้งาน</label>
+          <select id="loginCaddySelect" class="filter-input">
+            <!-- Populated dynamically from state.caddies in app.js -->
+          </select>
+        </div>
+        <button id="caddyLoginSubmitBtn" class="btn-primary" style="width: 100%; margin-bottom: 16px;">เข้าสู่ระบบแคดดี้</button>
+        
+        <div class="text-center" style="margin-bottom: 12px;">
+          <button type="button" id="btnToggleCaddySignup" class="btn-secondary" style="padding: 6px 14px; font-size: 12.5px; border-radius: 16px; background: transparent; border: 1px dashed var(--primary); color: var(--primary); font-weight: 600; width: auto; display: inline-flex; justify-content: center;">✨ ลงทะเบียนแคดดี้ใหม่ (Sign Up)</button>
+        </div>
+
+        <!-- Caddy Registration Form (Initially hidden) -->
+        <div id="caddyRegistrationFormPanel" style="display: none; margin-top: 16px; border-top: 1px dashed rgba(224,17,95,0.2); padding-top: 16px; text-align: left;">
+          <h4 style="font-size: 14px; font-weight: 700; color: var(--primary); margin-bottom: 12px; font-family: var(--font-title);">📝 ลงทะเบียนเป็นแคดดี้รายใหม่</h4>
+          <form id="newCaddyRegForm">
+            <div class="filter-group mb-2">
+              <label class="filter-label">👤 ชื่อ-นามสกุล / ชื่อในวงการ</label>
+              <input type="text" id="regCaddyName" class="filter-input" placeholder="เช่น แคดดี้ บีม (Caddy Beam)" required>
+            </div>
+            <div class="filter-group mb-2">
+              <label class="filter-label">⛳️ ระบุชื่อสนามกอล์ฟและปักหมุดตำแหน่ง</label>
+              <div class="map-search-wrapper" style="position: relative; margin-bottom: 8px;">
+                <input type="text" id="regCaddyClub" class="filter-input" placeholder="🔍 พิมพ์ชื่อสนามกอล์ฟ หรือพิมพ์ชื่อสนามเอง..." autocomplete="off" required>
+                <div id="regCaddyMapSuggestions" class="map-suggestions-dropdown" style="display: none;"></div>
+              </div>
+              
+              <!-- Google Maps Simulator for Registration -->
+              <div class="map-simulator-wrapper mb-2">
+                <div class="map-header-bar">
+                  <span class="map-logo">Google Maps (ลงทะเบียน)</span>
+                  <span class="map-status">📍 เลื่อนเพื่อปักหมุดสนามของคุณ</span>
+                </div>
+                <div class="map-viewport" style="position: relative; height: 180px;">
+                  <!-- Map Panning Area -->
+                  <div class="map-canvas-container" id="regCaddyMapCanvasContainer" style="height: 100%;">
+                    <canvas id="regCaddyMapCanvas" width="600" height="180" style="width: 100%; height: 100%; display: block;"></canvas>
+                    <div class="map-marker-pin">📍</div>
+                  </div>
+                  <!-- Controls overlay -->
+                  <div class="map-controls">
+                    <button type="button" class="map-zoom-btn" id="regMapZoomIn">+</button>
+                    <button type="button" class="map-zoom-btn" id="regMapZoomOut">-</button>
+                    <button type="button" class="map-zoom-btn" id="regMapCenter" title="จัดหน้าตรงกลาง">🎯</button>
+                  </div>
+                </div>
+                <div class="map-info-footer">
+                  <p id="regCaddyMapAddress" class="map-address-text" style="font-size: 11.5px; color: var(--primary); font-weight: 500;">📍 ลากแผนที่เพื่อปักหมุด (ลากพื้นที่ว่างนอกแผนที่เพื่อเลื่อนหน้าจอลง)</p>
+                  <div class="map-coord-badge" style="font-size: 11px; padding: 2px 6px;">
+                    <span>LAT: <strong id="regCaddyMapLat">13.8447</strong></span>
+                    <span>LNG: <strong id="regCaddyMapLng">100.0482</strong></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="filter-group mb-2">
+              <label class="filter-label">💵 ค่าบริการออกรอบขั้นต่ำ (บาท/18 หลุม)</label>
+              <input type="number" id="regCaddyFee" class="filter-input" placeholder="เช่น 450" value="450" required>
+            </div>
+            <div class="filter-group mb-2">
+              <label class="filter-label">💬 LINE ID (เพื่อให้นักกอล์ฟติดต่อจริง)</label>
+              <input type="text" id="regCaddyLine" class="filter-input" placeholder="เช่น caddy_beam" required>
+            </div>
+            <div class="filter-group mb-2">
+              <label class="filter-label">✍️ แนะนำตัวเองสั้นๆ (Bio)</label>
+              <textarea id="regCaddyBio" class="filter-input" rows="2" style="resize: none;" placeholder="เช่น ประสบการณ์ดูไลน์ 3 ปี ชำนาญสนามนี้ ขับรถปลอดภัยค่ะ..." required></textarea>
+            </div>
+            <div class="filter-group mb-2">
+              <label class="filter-label">👩 เลือกภาพโปรไฟล์แคดดี้</label>
+              <div style="display: flex; gap: 8px; align-items: center; margin-top: 6px;">
+                <input type="file" id="regCaddyAvatarFile" accept="image/*" style="display: none;">
+                <button type="button" id="btnUploadRegAvatar" class="btn-secondary" style="padding: 6px 12px; font-size: 11.5px; border-radius: 12px; font-weight: 500; width: auto;">📁 อัปโหลดรูปจริง</button>
+                <span id="regAvatarStatus" style="font-size: 11px; color: var(--text-sub);">หรือเลือกภาพจำลองด้านล่าง:</span>
+              </div>
+              <div id="avatarPresetsGrid" style="display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; padding-bottom: 4px;">
+                <img class="avatar-preset active" data-img="assets/caddy_avatar.png" src="assets/caddy_avatar.png" style="width: 38px; height: 38px; border-radius: 50%; cursor: pointer; border: 2px solid var(--primary); object-fit: cover;">
+                <img class="avatar-preset" data-img="https://images.unsplash.com/photo-1594744803329-e58b31de215f?auto=format&fit=crop&q=80&w=200" src="https://images.unsplash.com/photo-1594744803329-e58b31de215f?auto=format&fit=crop&q=80&w=100" style="width: 38px; height: 38px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; object-fit: cover;">
+                <img class="avatar-preset" data-img="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=100" style="width: 38px; height: 38px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; object-fit: cover;">
+                <img class="avatar-preset" data-img="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=200" src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=100" style="width: 38px; height: 38px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; object-fit: cover;">
+              </div>
+            </div>
+            
+            <div class="filter-group mb-2">
+              <label class="filter-label">⭐ ความเชี่ยวชาญพิเศษ</label>
+              <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px;" id="regCaddyTraitsContainer">
+                <!-- Populated dynamically by JS -->
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 8px; margin-top: 16px;">
+              <button type="button" id="btnCancelReg" class="btn-secondary" style="width: 40%; padding: 8px 12px; font-size: 13px;">ยกเลิก</button>
+              <button type="submit" class="btn-primary" style="width: 60%; padding: 8px 12px; font-size: 13px;">ยืนยันลงทะเบียน</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Divider -->
+      <div class="social-login-divider">
+        <span>หรือเข้าสู่ระบบผ่าน (Or Login via)</span>
+      </div>
+
+      <!-- Social login buttons -->
+      <div class="social-login-group">
+        <button type="button" id="googleLoginBtn" class="btn-social google">
+          <svg style="width:18px;height:18px;" viewBox="0 0 24 24"><path fill="#EA4335" d="M12.24 10.285V14.4h6.887c-.648 2.41-2.519 4.114-5.136 4.114A5.99 5.99 0 0 1 7.998 12.5a5.99 5.99 0 0 1 5.993-6.015c1.493 0 2.847.55 3.9 1.458l3.11-3.11A9.957 9.957 0 0 0 13.99 2.5a9.99 9.99 0 0 0-9.99 10a9.99 9.99 0 0 0 9.99 10c5.52 0 10-4.48 10-10 0-.685-.06-1.354-.176-2h-7.584z"/></svg>
+          Google Gmail
+        </button>
+        <button type="button" id="fbLoginBtn" class="btn-social facebook">
+          <svg style="width:18px;height:18px;" viewBox="0 0 24 24"><path fill="#1877F2" d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+          Facebook
+        </button>
+      </div>
+
+      <!-- Workflow Steps Guide -->
+      <div class="workflow-guide mt-3" style="border-top: 1px dashed rgba(224,17,95,0.2); padding-top: 16px; margin-top: 20px;">
+        <h4 style="font-size: 13px; font-weight: 700; color: var(--primary); margin-bottom: 12px; text-align: center; font-family: var(--font-title); letter-spacing: 0.5px;">📋 ขั้นตอนการใช้งานแอป (CaddyQ Workflow)</h4>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: left;">
+          <!-- Caddy side -->
+          <div style="background: rgba(224, 17, 95, 0.03); border: 1px solid rgba(224,17,95,0.08); padding: 10px; border-radius: 12px;">
+            <strong style="font-size: 12px; color: var(--primary); display: block; margin-bottom: 6px;">🌸 สำหรับแคดดี้:</strong>
+            <ul style="font-size: 11px; color: var(--text-sub); padding-left: 14px; margin: 0; line-height: 1.4;">
+              <li>ลงทะเบียน / เข้าใช้งาน</li>
+              <li>แนะนำตัว & สนามประจำการ</li>
+              <li>แชร์ Profile & การ์ดแนะนำตัว</li>
+              <li>รอรับจองคิวงานในแอป</li>
+            </ul>
+          </div>
+          <!-- Golfer side -->
+          <div style="background: rgba(20, 110, 240, 0.03); border: 1px solid rgba(20,110,240,0.08); padding: 10px; border-radius: 12px;">
+            <strong style="font-size: 12px; color: hsl(210, 85%, 45%); display: block; margin-bottom: 6px;">🏌️‍♂️ สำหรับนักกอล์ฟ:</strong>
+            <ul style="font-size: 11px; color: var(--text-sub); padding-left: 14px; margin: 0; line-height: 1.4;">
+              <li>เข้าใช้งานด้วยชื่อ & เบอร์โทร</li>
+              <li>ค้นหาแคดดี้ตาม สนาม & เวลา</li>
+              <li>กดจองคิวนัดหมายแคดดี้</li>
+              <li>เมื่ออนุมัติ กดปุ่ม LINE แชทคุย</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-container">
+    
+    <!-- Header with logo and role switch -->
+    <header class="app-header">
+      <div class="logo-group">
+        <img src="assets/logo_caddy_q.png" alt="CaddyQ Logo" class="logo-img">
+        <div>
+          <h1 class="logo-text">CaddyQ</h1>
+          <div class="logo-tagline">แคดดี้คิว</div>
+        </div>
+      </div>
+      
+      <!-- Active Session User Info & Logout -->
+      <div id="headerSessionInfo" class="session-info-group" style="display: none; align-items: center; gap: 12px;">
+        <span id="sessionUserBadge" class="session-user-badge">👤 นักกอล์ฟ</span>
+        
+        <!-- Notification Bell -->
+        <div class="noti-container" id="notiContainer">
+          <button class="noti-bell-btn" id="notiBellBtn" title="การแจ้งเตือน">
+            🔔<span class="noti-badge" id="notiBadge">0</span>
+          </button>
+          <div class="noti-dropdown" id="notiDropdown">
+            <div class="noti-dropdown-header">
+              <span>การแจ้งเตือน (Notifications)</span>
+              <button class="noti-clear-btn" id="btnSimulateReminder" style="color: var(--primary); font-weight: bold; margin-right: 12px; margin-left: auto;">⏰ จำลองเตือนใกล้เวลา</button>
+              <button class="noti-clear-btn" id="notiClearBtn">ล้างทั้งหมด</button>
+            </div>
+            <div class="noti-list" id="notiList">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+        
+        <button id="logoutBtn" class="btn-secondary" style="padding: 6px 12px; font-size: 12px; font-weight:600; border-radius:16px;">ออกจากระบบ</button>
+      </div>
+
+      <!-- Role Toggle (Hidden) -->
+      <div class="role-toggle-container" style="display: none;">
+        <button class="role-btn active" data-role="golfer">
+          🏌️‍♂️ สำหรับนักกอล์ฟ
+        </button>
+        <button class="role-btn" data-role="caddy">
+          🌸 สำหรับแคดดี้
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. GOLFER PANEL (Hidden by default) -->
+    <main id="golferPanel" class="dashboard-panel">
+      <!-- 1. URL Course Link Analyzer (Input -> Process -> Result) [Hidden] -->
+      <section class="analyzer-card" style="display: none;">
+        <h2 class="analyzer-title">🔗 ตัววิเคราะห์ลิงก์จองออกรอบ AI</h2>
+        <p class="analyzer-desc">วางลิงก์จองเวลาออกรอบ (Tee-Time) หรือเว็บไซต์สนามกอล์ฟ เพื่อให้ AI ช่วยจัดหาแคดดี้ที่เหมาะสมให้คุณทันที</p>
+        
+        <div class="analyzer-input-group">
+          <input type="url" id="urlInput" class="url-input" placeholder="วางลิงก์สนาม เช่น https://www.nikantigolfclub.com/booking" value="https://www.nikantigolfclub.com/booking">
+          <button id="analyzeBtn" class="btn-primary">🎯 วิเคราะห์ลิงก์</button>
+        </div>
+
+        <!-- Processing Results (Shown dynamically) -->
+        <div id="suggestionBox" class="suggestion-box">
+          <div class="suggestion-header">🎯 แนะนำขั้นตอนถัดไป (What to do next)</div>
+          <p id="suggestionText" class="suggestion-text"></p>
+          <a id="suggestionAction" class="suggestion-action">👉 กดตรงนี้เพื่อค้นหาและจองแคดดี้ทันที</a>
+        </div>
+      </section>
+
+      <!-- Golfer Layout (Side-by-side) -->
+      <div class="caddy-view-layout">
+        
+        <!-- Left: Match search filter and listings -->
+        <div>
+          <!-- Search & Filter section -->
+          <section class="search-filter-section">
+            <h2 class="section-title">🔍 ค้นหาแคดดี้ที่เหมาะกับคุณ</h2>
+            
+            <div class="search-filter-grid">
+              <div class="filter-group" style="position: relative;">
+                <label class="filter-label" for="golferMapSearchInput">⛳️ สนามกอล์ฟ</label>
+                <div class="map-search-wrapper">
+                  <input type="text" id="golferMapSearchInput" class="filter-input" placeholder="🔍 ค้นหาสนามกอล์ฟ..." autocomplete="off">
+                  <div id="golferMapSuggestions" class="map-suggestions-dropdown" style="display: none;"></div>
+                </div>
+                <input type="hidden" id="filterClub" value="">
+              </div>
+              
+              <div class="filter-group">
+                <label class="filter-label" for="filterDate">📅 วันที่ต้องการออกรอบ</label>
+                <input type="date" id="filterDate" class="filter-input">
+              </div>
+              
+              <div class="filter-group">
+                <label class="filter-label" for="filterSlot">⏱️ ช่วงเวลา</label>
+                <select id="filterSlot" class="filter-input">
+                  <option value="">-- เลือกเวลา --</option>
+                  <option value="morning">ช่วงเช้า (Morning)</option>
+                  <option value="afternoon">ช่วงบ่าย (Afternoon)</option>
+                </select>
+              </div>
+
+              <!-- Multi-select Traits Filter -->
+              <div class="filter-group" style="grid-column: 1 / -1; margin-top: 6px;">
+                <label class="filter-label">⭐ ความเชี่ยวชาญพิเศษ (เลือกได้หลายข้อ - เลือกได้มากกว่า 3 รายการ)</label>
+                <div id="golferTraitsFilterContainer" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Match Results -->
+          <section>
+            <h2 class="section-title">👥 รายชื่อแคดดี้ที่ว่างงานคอยบริการคุณ</h2>
+            <div id="caddiesList" class="caddies-grid">
+              <!-- Populated by JS -->
+            </div>
+          </section>
+        </div>
+
+        <!-- Right: My Bookings Panel -->
+        <div class="column-card">
+          <h2 class="section-title" style="color: var(--primary);">📅 คิวงานที่คุณจองไว้ (My Bookings)</h2>
+          <p class="analyzer-desc">ติดตามผลการตอบรับคำขอคิวงานกอล์ฟ และกดปุ่ม Line เพื่อสแกนคิวอาร์โค้ดติดต่อแคดดี้เมื่อได้รับการตอบรับงานแล้ว</p>
+          <div id="golferBookingsList" class="booking-requests-list">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Golfer Bulletin Board Section -->
+        <div class="column-card mt-3">
+          <h2 class="section-title" style="color: var(--primary);">📢 บอร์ดประกาศตามหาแคดดี้ (Bulletin Board)</h2>
+          <p class="analyzer-desc" style="margin-bottom: 12px;">หากต้องการหาแคดดี้ด้วยตนเอง ลงประกาศเพื่อให้แคดดี้บริเวณรอบสนามกอล์ฟติดต่อเข้ามาแนะนำตัวเองได้ค่ะ</p>
+          
+          <form id="boardPostForm" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;">
+            <div class="filter-group">
+              <label class="filter-label">⛳️ สนามกอล์ฟที่ออกรอบ</label>
+              <select id="boardClubSelect" class="filter-input" style="width: 100%;">
+                <option value="Nikanti Golf Club">Nikanti Golf Club</option>
+                <option value="Alpine Golf Club">Alpine Golf Club</option>
+                <option value="Thai Country Club">Thai Country Club</option>
+                <option value="Amata Spring Country Club">Amata Spring Country Club</option>
+                <option value="Ayodhya Links">Ayodhya Links</option>
+                <option value="Chee Chan Golf Resort">Chee Chan Golf Resort</option>
+                <option value="Black Mountain Golf Club">Black Mountain Golf Club</option>
+                <option value="Siam Country Club Old Course">Siam Country Club Old Course</option>
+              </select>
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+              <div class="filter-group">
+                <label class="filter-label">📅 วันที่ออกรอบ</label>
+                <input type="date" id="boardDate" class="filter-input" style="width: 100%;">
+              </div>
+              <div class="filter-group">
+                <label class="filter-label">⏱️ เวลาทีออฟ (Tee-Time)</label>
+                <input type="time" id="boardTeeTime" class="filter-input" style="width: 100%;" value="07:30">
+              </div>
+            </div>
+            
+            <div class="filter-group">
+              <label class="filter-label">✍️ ข้อความระบุสเปกแคดดี้ที่ต้องการ</label>
+              <textarea id="boardNotes" class="filter-input" rows="2" style="resize: none; width: 100%;" placeholder="ระบุสิ่งที่ต้องการ เช่น บอกไลน์แม่น, ถ่ายรูปสวย, มีรถกอล์ฟ..."></textarea>
+            </div>
+            
+            <button type="submit" class="btn-primary" style="width: 100%; padding: 8px;">📌 โพสต์ประกาศตามหาแคดดี้</button>
+          </form>
+          
+          <h3 style="font-size: 13.5px; font-weight: bold; margin-bottom: 8px; color: var(--text-main); font-family: var(--font-title); border-top: 1px solid rgba(0,0,0,0.05); padding-top: 12px;">📋 ประกาศของคุณ & แคดดี้ที่แนะนำตัวเข้ามา</h3>
+          <div id="golferBoardPostsList" style="display: flex; flex-direction: column; gap: 8px;">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- 3. CADDY PANEL (Active by default) -->
+    <main id="caddyPanel" class="dashboard-panel active">
+      <div class="caddy-view-layout">
+        
+        <!-- Left Column: Manage Profile, Schedule & Requests -->
+        <div class="column-card">
+          <!-- Simulator Card -->
+          <div class="analyzer-card mb-3" style="background: rgba(224, 17, 95, 0.03); border-color: rgba(224, 17, 95, 0.3); padding: 16px;">
+            <h3 class="analyzer-title" style="color: var(--primary); font-size: 15px; margin-bottom: 6px;">🧪 จำลองระบบนักกอล์ฟ (Simulate Golfer)</h3>
+            <p class="analyzer-desc" style="font-size: 12px; margin-bottom: 12px; line-height: 1.4;">เนื่องจากซ่อนเมนูนักกอล์ฟไว้ คุณสามารถคลิกปุ่มด้านล่างเพื่อจำลองคิวงานนักกอล์ฟจองเข้ามาผ่านแอป เพื่อทดสอบการแจ้งเตือนและระบบปฏิทิน</p>
+            <button id="simulateBookingBtn" class="btn-primary" type="button" style="width: 100%; padding: 8px 16px; font-size: 13px;">⚡️ จำลองนักกอล์ฟจองคิวงาน</button>
+          </div>
+
+          <h2 class="section-title" style="color: var(--primary);">📝 ข้อมูลแคดดี้ & คิวงานของคุณ</h2>
+          
+          <!-- Caddy Profile Editor Form -->
+          <form id="caddyProfileForm" class="mb-3">
+            <div class="filter-group mb-2" style="display: flex; align-items: center; gap: 16px; background: rgba(0,0,0,0.02); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+              <div id="caddyAvatarPreview" style="width: 60px; height: 60px; border-radius: 50%; background-size: cover; background-position: center; background-image: url('assets/caddy_avatar.png'); border: 2px solid var(--primary); flex-shrink: 0;"></div>
+              <div style="flex: 1; text-align: left;">
+                <label class="filter-label" style="margin-bottom: 4px;">👤 รูปโปรไฟล์ของคุณ</label>
+                <button type="button" class="btn-secondary" style="padding: 6px 12px; font-size: 12px; border-radius: 20px; font-family: var(--font-sans);" onclick="document.getElementById('caddyAvatarUpload').click()">📤 อัปโหลดรูปโปรไฟล์</button>
+                <input type="file" id="caddyAvatarUpload" accept="image/*" style="display: none;">
+              </div>
+            </div>
+
+            <div class="filter-group mb-2">
+              <label class="filter-label">✍️ ชื่อแคดดี้ (ชื่อแนะนำตัว)</label>
+              <input type="text" id="caddyNameInput" class="filter-input" placeholder="ระบุชื่อของคุณ">
+            </div>
+            
+            <div class="filter-group mb-2">
+              <label class="filter-label">💵 ค่าบริการออกรอบต่อรอบ (บาท)</label>
+              <input type="number" id="caddyFeeInput" class="filter-input" placeholder="เช่น 500">
+            </div>
+            
+            <div class="filter-group mb-2" style="position: relative;">
+              <label class="filter-label">⛳️ ค้นหาสนามกอล์ฟและปักหมุดบน Google Maps</label>
+              <div class="map-search-wrapper">
+                <input type="text" id="caddyMapSearchInput" class="filter-input" placeholder="🔍 พิมพ์ชื่อสนามกอล์ฟ เช่น Nikanti, Siam Country..." autocomplete="off">
+                <div id="caddyMapSuggestions" class="map-suggestions-dropdown" style="display: none;"></div>
+              </div>
+              <input type="hidden" id="caddyClubInput" value="Nikanti Golf Club">
+            </div>
+
+            <!-- Simulated Google Maps Viewport Container -->
+            <div class="map-simulator-wrapper mb-2">
+              <div class="map-header-bar">
+                <span class="map-logo">Google Maps</span>
+                <span class="map-status">📍 ปักหมุดแล้ว</span>
+              </div>
+              <div class="map-viewport" id="caddyMapViewport">
+                <!-- Map Panning Area -->
+                <div class="map-canvas-container" id="caddyMapCanvasContainer">
+                  <canvas id="caddyMapCanvas" width="600" height="250" style="width: 100%; height: 100%; display: block;"></canvas>
+                  <div class="map-marker-pin">📍</div>
+                </div>
+                <!-- Controls overlay -->
+                <div class="map-controls">
+                  <button type="button" class="map-zoom-btn" id="mapZoomIn">+</button>
+                  <button type="button" class="map-zoom-btn" id="mapZoomOut">-</button>
+                  <button type="button" class="map-zoom-btn" id="mapCenter" title="จัดหน้าตรงกลาง">🎯</button>
+                </div>
+              </div>
+              <div class="map-info-footer">
+                <p id="caddyMapAddress" class="map-address-text">333 Moo 2, T. Thamma Sala, A. Mueang, Nakhon Pathom 73000</p>
+                <div class="map-coord-badge">
+                  <span>LAT: <strong id="caddyMapLat">13.8447</strong></span>
+                  <span>LNG: <strong id="caddyMapLng">100.0482</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="filter-group mb-2">
+              <label class="filter-label">💬 ช่องทางติดต่อ (LINE ID)</label>
+              <input type="text" id="caddyLineIdInput" class="filter-input" placeholder="เช่น caddy_may">
+            </div>
+
+            <div class="filter-group mb-2">
+              <label class="filter-label">🏷️ จุดเด่นและความเชี่ยวชาญของคุณ (เลือกได้หลายข้อ)</label>
+              <div class="badge-checkbox-group">
+                <!-- Checkboxes populated by JS -->
+              </div>
+            </div>
+
+            <div class="filter-group mb-2">
+              <label class="filter-label">💬 แนะนำตัวเองสั้นๆ (ให้ลูกค้าประทับใจ)</label>
+              <textarea id="caddyBioInput" class="filter-input" rows="3" style="resize: none;" placeholder="เขียนแนะนำตัวสั้นๆ เกี่ยวกับประสบการณ์หรือความเป็นกันเอง"></textarea>
+            </div>
+
+            <!-- LINE OA Notification Settings -->
+            <div class="filter-group mb-3" style="background: rgba(6, 199, 85, 0.04); border: 1px solid rgba(6, 199, 85, 0.2); padding: 14px; border-radius: var(--radius-sm);">
+              <label class="filter-label" style="color: #06C755; display: flex; align-items: center; gap: 6px; font-weight: 700;">
+                🟢 บริการแจ้งเตือนผ่าน CaddyQ Line OA
+              </label>
+              <p class="analyzer-desc" style="font-size: 12px; margin-bottom: 10px; color: var(--text-sub);">รับการแจ้งเตือนงานจองใหม่ คิวงานกอล์ฟ และอัปเดตสถานะผ่านไลน์ส่วนตัวของคุณโดยตรง</p>
+              
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                <div id="lineOaStatusText" style="font-size: 13px; font-weight: 600; color: var(--text-sub);">
+                  🔴 ยังไม่ได้เชื่อมต่อไลน์แจ้งเตือน
+                </div>
+                <button type="button" id="btnLinkLineOa" class="btn-primary" style="background: #06C755; border: none; padding: 6px 14px; font-size: 12.5px; border-radius: 20px; display: flex; align-items: center; gap: 6px; width: auto; color: white;">
+                  🔗 เชื่อมต่อ LINE OA
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" id="saveProfileBtn" class="btn-primary">💾 บันทึกโปรไฟล์</button>
+          </form>
+
+          <!-- Calendar component -->
+          <h3 class="section-title mt-2 mb-1" style="font-size: 16px;">📅 ปฏิทินคิวงาน มิถุนายน 2026 (June 2026 Calendar)</h3>
+          <div class="calendar-container">
+            <div class="calendar-header-days">
+              <div>อา</div><div>จ</div><div>อ</div><div>พ</div><div>พฤ</div><div>ศ</div><div>ส</div>
+            </div>
+            <div id="calendarGrid" class="calendar-grid">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+          
+          <!-- Calendar Selected Day Details Card -->
+          <div id="calendarDayDetails" class="calendar-details-card mt-2 mb-3">
+            <h4 id="detailsDateTitle" style="font-size: 14px; font-weight: 600; color: var(--primary);">คลิกเลือกวันที่บนปฏิทิน</h4>
+            <div id="detailsDateContent" style="font-size: 13px; margin-top: 6px;">
+              เลือกวันที่เพื่อดูรายละเอียดหรือคลิกเปลี่ยนสถานะเปิด/ปิดรับงานคิวงาน
+            </div>
+          </div>
+
+          <!-- Pending Booking Requests list -->
+          <h3 class="section-title mt-2 mb-1" style="font-size: 16px; display: flex; justify-content: space-between;">
+            <span>📥 คำขอจองคิวจากลูกค้า</span>
+            <span style="font-size: 11px; background: var(--primary-light); color: var(--primary); padding: 2px 8px; border-radius: 9999px;">รอการตอบรับ</span>
+          </h3>
+          <div id="requestsList" class="booking-requests-list">
+            <!-- Populated by JS -->
+          </div>
+
+          <!-- Bulletin Board for Caddies to find jobs -->
+          <h3 class="section-title mt-3 mb-1" style="font-size: 16px; display: flex; justify-content: space-between;">
+            <span>📋 บอร์ดนักกอล์ฟประกาศหาแคดดี้ (Bulletin Board)</span>
+            <span style="font-size: 11px; background: rgba(6, 199, 85, 0.1); color: #06C755; padding: 2px 8px; border-radius: 9999px;">รอบสนามกอล์ฟ</span>
+          </h3>
+          <div id="caddyBoardPostsList" class="booking-requests-list">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Right Column: Wallpaper Card Builder & Sharing -->
+        <div class="column-card">
+          <h2 class="section-title" style="color: var(--primary);">🎨 สร้างการ์ดแนะนำตัว & แชร์ลง Facebook</h2>
+          <p class="analyzer-desc">สร้าง Wallpaper สวยๆ พร้อมลิงก์และ QR Code ประจำตัวของคุณ เพื่อแชร์ชวนเพื่อนๆ หรือจองในกลุ่ม Facebook ได้ทันที!</p>
+          
+          <div class="wallpaper-editor">
+            <!-- Background Selector Grid -->
+            <div class="filter-group">
+              <label class="filter-label">🏞️ เลือกสไตล์รูปพื้นหลัง (Wallpaper Background)</label>
+              <div class="bg-select-grid">
+                <div class="bg-option active" data-bg="sunset" title="สนามกอล์ฟยามพระอาทิตย์ตก"></div>
+                <div class="bg-option" data-bg="day" title="สนามกอล์ฟสีเขียวชอุ่มยามกลางวัน"></div>
+                <div class="bg-option" data-bg="gradient-pink" title="ไล่สีชมพูหวานหวาน"></div>
+                <div class="bg-option" data-bg="gradient-dark" title="ดาร์กหรูหราพรีเมียม"></div>
+                <div class="bg-option bg-upload-btn" id="customBgUploadBtn" title="อัปโหลดรูปพื้นหลังของคุณเอง" style="border: 2px dashed var(--primary); display: flex; align-items: center; justify-content: center; font-size: 16px; color: var(--primary); background: rgba(224,17,95,0.02); cursor: pointer; border-radius: 8px;">🖼️+</div>
+                <input type="file" id="caddyBgUpload" accept="image/*" style="display: none;">
+              </div>
+            </div>
+
+            <!-- Custom post Caption -->
+            <div class="filter-group">
+              <label class="filter-label">✍️ คำบรรยายที่จะใช้โพสต์แนะนำตัว</label>
+              <textarea id="customCaption" class="filter-input" rows="3" style="resize: none;">สวัสดีค่ะทุกคน! มารู้จักกับ เมย์ แคดดี้คู่ใจคนใหม่ของคุณกันนะคะ สามารถสแกนรูปหรือกดลิงก์ด้านล่างเพื่อจองคิวมาออกรอบด้วยกันได้ที่แอป CaddyQ เลยค่ะ ⛳️🌸 #CaddyQ #CaddyMatching</textarea>
+            </div>
+          </div>
+
+          <!-- Real Preview Canvas -->
+          <div class="canvas-preview-container">
+            <canvas id="wallpaperCanvas"></canvas>
+          </div>
+
+          <!-- Action buttons for sharing -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <button id="downloadWallpaperBtn" class="btn-secondary">💾 ดาวน์โหลดรูปภาพ</button>
+            <button id="shareFbBtn" class="btn-primary">🌐 แชร์ลง Facebook</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- BOOKING REQUEST MODAL -->
+  <div id="bookingModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">⛳️ แบบฟอร์มขอจองคิวแคดดี้</h3>
+        <button id="bookingModalClose" class="modal-close">×</button>
+      </div>
+      
+      <form id="bookingForm">
+        <input type="hidden" id="bookingCaddyId">
+        
+        <div class="filter-group mb-2">
+          <label class="filter-label">👤 ชื่อ-นามสกุลของคุณ (นักกอล์ฟ)</label>
+          <input type="text" id="golferName" class="filter-input" placeholder="ระบุชื่อผู้เล่นหลัก" required>
+        </div>
+
+        <div class="filter-group mb-2">
+          <label class="filter-label">⛳️ ระบุสนามกอล์ฟ</label>
+          <input type="text" id="bookingClub" class="filter-input" required>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;" class="mb-2">
+          <div class="filter-group">
+            <label class="filter-label">📅 วันที่จอง</label>
+            <input type="date" id="bookingDate" class="filter-input" required>
+          </div>
+          <div class="filter-group">
+            <label class="filter-label">⏱️ ช่วงเวลา</label>
+            <select id="bookingSlot" class="filter-input" required>
+              <option value="morning">ช่วงเช้า (Morning)</option>
+              <option value="afternoon">ช่วงบ่าย (Afternoon)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="filter-group mb-3">
+          <label class="filter-label">⏰ เวลาออกรอบจริง (Tee-Off Time)</label>
+          <input type="time" id="bookingTeeTime" class="filter-input" value="07:30" required>
+        </div>
+
+        <button type="submit" class="btn-primary" style="width: 100%;">🚀 ส่งคำขอจองคิวงาน</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- FACEBOOK SIMULATOR SHARE MODAL -->
+  <div id="fbModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 550px; padding: 16px;">
+      <div class="modal-header" style="margin-bottom: 12px;">
+        <h3 class="modal-title">🌐 แชร์แนะนำโปรไฟล์ไปยัง Facebook</h3>
+        <button id="fbModalClose" class="modal-close">×</button>
+      </div>
+
+      <!-- FB Post simulator layout -->
+      <div class="fb-simulator mb-3">
+        <div class="fb-header">
+          <div class="fb-avatar"></div>
+          <div class="fb-user-details">
+            <h5>แคดดี้ เมย์ (Caddy May)</h5>
+            <span>โพสต์เมื่อสักครู่ · 🌎 สาธารณะ</span>
+          </div>
+        </div>
+        
+        <div class="fb-post-text"></div>
+        
+        <div class="fb-post-image-container">
+          <img class="fb-post-image" src="" alt="Caddy Profile Card Preview">
+        </div>
+        
+        <div class="fb-actions">
+          <button class="fb-action-btn">👍 ถูกใจ</button>
+          <button class="fb-action-btn">💬 แสดงความคิดเห็น</button>
+          <button class="fb-action-btn">🔄 แชร์</button>
+        </div>
+      </div>
+
+      <button id="fbPublishBtn" class="btn-primary" style="width: 100%; border-radius: 6px;">โพสต์ลง Facebook</button>
+    </div>
+  </div>
+
+  <!-- LINE QR CODE POPUP MODAL -->
+  <div id="lineQrModal" class="modal-overlay" style="z-index: 1001;">
+    <div class="modal-card" style="max-width: 400px; text-align: center;">
+      <div class="modal-header">
+        <h3 class="modal-title" style="color: #06C755; display: flex; align-items: center; gap: 8px;">🟢 LINE คิวนัดหมายออกรอบ</h3>
+        <button id="lineQrModalClose" class="modal-close">×</button>
+      </div>
+      
+      <div class="line-qr-container mb-3 mt-1" style="position: relative; display: inline-block; width: 216px; height: 216px; margin: 0 auto;">
+        <div class="line-qr-scan-bar" style="position: absolute; top: 0; left: 0; width: 100%; height: 4px; background: #06C755; animation: qrScan 2s linear infinite; box-shadow: 0 0 8px #06C755;"></div>
+        <!-- Using our generated caddy avatar in QR overlay or mock QR -->
+        <img id="lineQrImage" src="assets/caddy_avatar.png" alt="Line QR Code" style="width: 208px; height: 208px; border-radius: 12px; border: 4px solid #06C755; padding: 4px; background: #fff; box-shadow: var(--shadow-md);">
+      </div>
+      
+      <p style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 2px;" id="lineCaddyName">แคดดี้ เมย์ (Caddy May)</p>
+      <p style="font-size: 13px; font-weight: 600; color: #06C755; margin-bottom: 12px;" id="lineCaddyIdText">LINE ID: caddy_may</p>
+      <p style="font-size: 12.5px; color: var(--text-sub); margin-bottom: 20px; padding: 0 12px; line-height: 1.4;">คิวงานของคุณได้รับอนุมัติแล้วค่ะ! สแกนคิวอาร์โค้ดด้านบน หรือคลิกลิงก์ไลน์ด้านล่างเพื่อแชทนัดหมายเวลาและจุดนัดพบออกรอบได้ทันทีค่ะ</p>
+      
+      <a id="lineChatLink" href="https://line.me/ti/p/~caddy-may-mock" target="_blank" class="btn-primary" style="background: #06C755; text-decoration: none; box-shadow: 0 4px 12px rgba(6, 199, 85, 0.3); display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 24px; font-weight: 600; border: none; padding: 12px; font-family: var(--font-sans);">
+        💬 เปิดแชท LINE ติดต่อนัดหมาย
+      </a>
+    </div>
+  </div>
+
+  <!-- LINE OA LINKING MODAL -->
+  <div id="lineOaModal" class="modal-overlay" style="z-index: 1003;">
+    <div class="modal-card" style="max-width: 400px; text-align: center;">
+      <div class="modal-header">
+        <h3 class="modal-title" style="color: #06C755; display: flex; align-items: center; gap: 8px; font-family: var(--font-title);">🟢 เชื่อมต่อ CaddyQ Line OA</h3>
+        <button id="lineOaModalClose" class="modal-close">×</button>
+      </div>
+      
+      <div style="padding: 12px 0; text-align: center;">
+        <p style="font-size: 13.5px; color: var(--text-main); margin-bottom: 16px; line-height: 1.5; text-align: left;">
+          สแกนคิวอาร์โค้ดด้านล่างเพื่อเพิ่มเพื่อนกับ <strong>CaddyQ LINE Official Account</strong> และลงทะเบียนรับการแจ้งเตือนคิวงานผ่าน LINE ทันที!
+        </p>
+        
+        <div style="background: #fff; padding: 12px; border-radius: 12px; display: inline-block; box-shadow: var(--shadow-sm); border: 2px solid #06C755; margin-bottom: 16px;">
+          <img src="assets/logo_caddy_q.png" style="width: 160px; height: 160px; border-radius: 8px; object-fit: contain;" alt="Line OA QR Code">
+        </div>
+        
+        <p style="font-size: 12.5px; color: var(--text-sub); margin-bottom: 20px; line-height: 1.4; text-align: left;">
+          เมื่อกดปุ่มด้านล่าง ระบบจะเชื่อมต่อไอดีและเปิดระบบส่งการแจ้งเตือนไปยังไลน์ของคุณโดยสมบูรณ์
+        </p>
+        
+        <button id="btnConfirmLineOa" class="btn-primary" style="background: #06C755; width: 100%; border: none; border-radius: 24px; padding: 10px; font-weight: 600; color: white;">
+          ✅ เปิดใช้งานรับการแจ้งเตือน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LINE Push Notification Banner Simulator -->
+  <div id="lineNotificationBanner" class="line-notification-banner">
+    <div class="line-notification-icon">💬</div>
+    <div class="line-notification-content">
+      <div class="line-notification-header">
+        <span class="line-notification-title">LINE OA: CaddyQ</span>
+        <span class="line-notification-time">เมื่อสักครู่</span>
+      </div>
+      <div class="line-notification-body" id="lineNotificationBody">
+        มีข้อความใหม่แจ้งเตือนถึงคุณค่ะ!
+      </div>
+    </div>
+  </div>
+
+  <!-- CADDY PROFILE & REVIEWS MODAL -->
+  <div id="caddyProfileModal" class="modal-overlay" style="z-index: 1002;">
+    <div class="modal-card" style="max-width: 550px;">
+      <div class="modal-header">
+         <h3 class="modal-title" style="color: var(--primary); display: flex; align-items: center; gap: 8px; font-family: var(--font-title);">🌸 โปรไฟล์และรีวิวแคดดี้</h3>
+         <button id="caddyProfileModalClose" class="modal-close">×</button>
+      </div>
+       
+      <div style="max-height: 480px; overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 16px;">
+         <div class="profile-header-card" style="display: flex; gap: 16px; align-items: center; background: rgba(224,17,95,0.02); padding: 16px; border-radius: 16px; border: 1px solid rgba(224,17,95,0.08);">
+           <div id="modalCaddyAvatar" style="width: 80px; height: 80px; border-radius: 50%; background-size: cover; background-position: center; border: 3px solid var(--primary); box-shadow: var(--shadow-sm);"></div>
+           <div style="flex: 1; text-align: left;">
+             <h4 id="modalCaddyNameText" style="font-size: 18px; font-weight: 700; color: var(--text-main); margin-bottom: 4px; font-family: var(--font-title);">แคดดี้ เมย์</h4>
+             <p id="modalCaddyClubText" style="font-size: 13px; color: var(--text-sub); margin-bottom: 6px;">⛳️ ประจำสนาม: Nikanti Golf Club</p>
+             <div style="display: flex; gap: 10px; align-items: center;">
+               <span id="modalCaddyRatingBadge" style="background: hsl(45, 95%, 48%); color: #fff; font-size: 11px; font-weight: bold; padding: 2px 8px; border-radius: 20px;">4.9 ★</span>
+               <span id="modalCaddyFeeText" style="font-size: 13px; font-weight: 600; color: var(--primary);">฿500 / รอบ</span>
+             </div>
+           </div>
+         </div>
+
+         <div style="text-align: left;">
+           <h5 style="font-size: 13px; font-weight: bold; color: var(--text-main); margin-bottom: 6px; font-family: var(--font-title);">💬 แนะนำตัว</h5>
+           <p id="modalCaddyBioText" style="font-size: 13px; color: var(--text-sub); line-height: 1.5; background: #fafafa; padding: 12px; border-radius: 8px; border-left: 3px solid var(--primary); font-style: italic;">"แนะนำตัวสั้นๆ"</p>
+         </div>
+
+         <div style="text-align: left;">
+           <h5 style="font-size: 13px; font-weight: bold; color: var(--text-main); margin-bottom: 6px; font-family: var(--font-title);">⭐ ความเชี่ยวชาญพิเศษ</h5>
+           <div id="modalCaddyTraitsContainer" style="display: flex; flex-wrap: wrap; gap: 6px;">
+             <!-- Badges -->
+           </div>
+         </div>
+
+         <!-- Map Viewport Mini Preview -->
+         <div style="text-align: left;">
+           <h5 style="font-size: 13px; font-weight: bold; color: var(--text-main); margin-bottom: 8px; font-family: var(--font-title);">📍 พิกัดสนามประจำการบน Google Maps</h5>
+           <div style="height: 120px; border-radius: 12px; overflow: hidden; position: relative; border: 1px solid var(--border-color);">
+             <canvas id="caddyProfileMapCanvas" width="500" height="120" style="width: 100%; height: 100%; display: block;"></canvas>
+             <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -100%); font-size: 20px;">📍</div>
+           </div>
+           <p id="modalCaddyAddressText" style="font-size: 11px; color: var(--text-sub); margin-top: 6px; line-height: 1.4;"></p>
+         </div>
+
+         <div style="text-align: left;">
+           <h5 id="modalCaddyReviewsTitle" style="font-size: 13px; font-weight: bold; color: var(--text-main); margin-bottom: 8px; font-family: var(--font-title); border-top: 1px solid rgba(0,0,0,0.05); padding-top: 12px;">🏆 รีวิวจากนักกอล์ฟ</h5>
+           <div id="modalCaddyReviewsList" style="display: flex; flex-direction: column; gap: 8px;">
+             <!-- Caddy reviews list -->
+           </div>
+         </div>
+      </div>
+
+      <div style="margin-top: 16px; display: flex; gap: 8px;">
+         <button id="modalBookCaddyBtn" class="btn-primary" style="flex: 1;">จองคิวแคดดี้คนนี้</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GOLFER PROFILE & REVIEWS MODAL -->
+  <div id="golferProfileModal" class="modal-overlay" style="z-index: 1002;">
+    <div class="modal-card" style="max-width: 450px;">
+      <div class="modal-header">
+         <h3 class="modal-title" style="color: hsl(210, 85%, 45%); display: flex; align-items: center; gap: 8px; font-family: var(--font-title);">🏌️‍♂️ โปรไฟล์และรีวิวนักกอล์ฟ</h3>
+         <button id="golferProfileModalClose" class="modal-close">×</button>
+      </div>
+       
+      <div style="max-height: 480px; overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 16px;">
+         <div class="profile-header-card" style="display: flex; gap: 16px; align-items: center; background: rgba(20, 110, 240, 0.02); padding: 16px; border-radius: 16px; border: 1px solid rgba(20, 110, 240, 0.08);">
+           <div id="modalGolferAvatar" style="width: 70px; height: 70px; border-radius: 50%; background-size: cover; background-position: center; border: 3px solid hsl(210, 85%, 45%); box-shadow: var(--shadow-sm);"></div>
+           <div style="flex: 1; text-align: left;">
+             <h4 id="modalGolferNameText" style="font-size: 17px; font-weight: 700; color: var(--text-main); margin-bottom: 4px; font-family: var(--font-title);">คุณ สมชาย</h4>
+             <div style="display: flex; gap: 8px; align-items: center;">
+               <span id="modalGolferHandicapBadge" style="background: hsl(210, 85%, 45%); color: #fff; font-size: 11px; font-weight: bold; padding: 2px 8px; border-radius: 20px;">HC: 18</span>
+               <span id="modalGolferRatingBadge" style="background: hsl(45, 95%, 48%); color: #fff; font-size: 11px; font-weight: bold; padding: 2px 8px; border-radius: 20px;">4.7 ★</span>
+             </div>
+           </div>
+         </div>
+
+         <div style="text-align: left;">
+           <h5 style="font-size: 13px; font-weight: bold; color: var(--text-main); margin-bottom: 8px; font-family: var(--font-title);">⛳️ ความชอบในการเล่น (Preferences)</h5>
+           <div id="modalGolferPrefsContainer" style="display: flex; flex-wrap: wrap; gap: 6px;">
+             <!-- Preferences badges -->
+           </div>
+         </div>
+
+         <div style="text-align: left;">
+           <h5 id="modalGolferReviewsTitle" style="font-size: 13px; font-weight: bold; color: var(--text-main); margin-bottom: 8px; font-family: var(--font-title); border-top: 1px solid rgba(0,0,0,0.05); padding-top: 12px;">💬 รีวิวและบันทึกจากแคดดี้คนอื่นๆ</h5>
+           <div id="modalGolferReviewsList" style="display: flex; flex-direction: column; gap: 8px;">
+             <!-- Golfer reviews list -->
+           </div>
+         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Message container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Javascript -->
+  <script src="app.js"></script>
+
+</body>
+</html>
