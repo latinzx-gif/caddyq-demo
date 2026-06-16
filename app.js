@@ -60,6 +60,26 @@ const GOLF_COURSES = [
   }
 ];
 
+// --- Supabase Config & Client Initialization ---
+// กรอก URL และ Anon Key ของ Supabase จริงของคุณที่ได้จากการสมัครที่นี่
+const SUPABASE_URL = "https://your-project-url.supabase.co"; 
+const SUPABASE_ANON_KEY = "your-anon-key";
+
+let supabase = null;
+let isSupabaseActive = false;
+
+try {
+  if (typeof window.supabase !== 'undefined' && SUPABASE_URL !== "https://your-project-url.supabase.co" && SUPABASE_ANON_KEY !== "your-anon-key") {
+    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    isSupabaseActive = true;
+    console.log("🌸 CaddyQ Supabase database status: CONNECTED");
+  } else {
+    console.log("💡 CaddyQ Status: Using Local Mock Database (Enter Supabase keys in app.js to go live!)");
+  }
+} catch (e) {
+  console.warn("Supabase init error, running fallback:", e);
+}
+
 // --- Global App State & Mock Database ---
 const DB_VERSION = "caddyq_db_v2";
 let state = {
@@ -261,6 +281,173 @@ function loadFromLocalStorage() {
   }
 }
 
+// --- Supabase Data Sync & Authentication ---
+async function fetchSupabaseData() {
+  if (!isSupabaseActive) return;
+  
+  try {
+    // Clear mock data if live database is connected
+    state.caddies = [];
+    state.bookings = [];
+    state.boardPosts = [];
+    
+    // 1. Fetch Caddies
+    const { data: dbCaddies, error: caddiesErr } = await supabase.from('caddies').select('*').order('id', { ascending: true });
+    if (caddiesErr) throw caddiesErr;
+    if (dbCaddies) {
+      state.caddies = dbCaddies.map(c => ({
+        id: c.id,
+        name: c.name,
+        avatar: c.avatar || "assets/caddy_avatar.png",
+        rating: parseFloat(c.rating) || 5.0,
+        club: c.club || "สนามกอล์ฟทั่วไป",
+        fee: parseInt(c.fee) || 450,
+        lineId: c.line_id,
+        lat: parseFloat(c.lat) || 13.8447,
+        lng: parseFloat(c.lng) || 100.0482,
+        address: c.address || "",
+        traits: c.traits || [],
+        bio: c.bio || "",
+        bgDefault: c.bg_default || "assets/golf_course_day.png",
+        availability: c.availability || {},
+        reviews: []
+      }));
+    }
+
+    // 2. Fetch Reviews and bind to Caddies
+    const { data: dbReviews, error: reviewsErr } = await supabase.from('reviews').select('*');
+    if (reviewsErr) throw reviewsErr;
+    if (dbReviews) {
+      dbReviews.forEach(rev => {
+        const caddy = state.caddies.find(c => c.id === rev.caddy_id);
+        if (caddy) {
+          caddy.reviews.push({
+            golferName: rev.golfer_name,
+            rating: rev.rating,
+            comment: rev.comment,
+            date: rev.date
+          });
+        }
+      });
+    }
+
+    // 3. Fetch Bookings
+    const { data: dbBookings, error: bookingsErr } = await supabase.from('bookings').select('*').order('id', { ascending: false });
+    if (bookingsErr) throw bookingsErr;
+    if (dbBookings) {
+      state.bookings = dbBookings.map(b => ({
+        id: b.id,
+        caddyId: b.caddy_id,
+        caddyName: b.caddy_name,
+        golferName: b.golfer_name,
+        golferPhone: b.golfer_phone,
+        date: b.date,
+        timeSlot: b.time_slot,
+        golfClub: b.golf_club,
+        teeTime: b.tee_time,
+        status: b.status,
+        fee: b.fee
+      }));
+    }
+
+    // 4. Fetch Board Posts
+    const { data: dbPosts, error: postsErr } = await supabase.from('board_posts').select('*').order('id', { ascending: false });
+    if (postsErr) throw postsErr;
+    if (dbPosts) {
+      state.boardPosts = dbPosts.map(p => ({
+        id: p.id,
+        golferName: p.golfer_name,
+        golfClub: p.golf_club,
+        date: p.date,
+        teeTime: p.tee_time,
+        notes: p.notes,
+        applicants: p.applicants || []
+      }));
+    }
+
+    console.log("🌸 Synced all data successfully from Supabase.");
+    refreshViews();
+  } catch (err) {
+    console.error("Failed syncing data from Supabase, staying offline:", err);
+    showToast("⚠️ ไม่สามารถโหลดข้อมูลจาก Supabase ได้", "error");
+  }
+}
+
+// Helper to refresh all UI views after fetching
+function refreshViews() {
+  populateCaddyDropdown();
+  renderCaddyGrid();
+  renderCalendar();
+  if (state.loggedInUser) {
+    if (state.loggedInUser.role === 'golfer') {
+      renderGolferBookings();
+      renderGolferBoardPosts();
+    } else {
+      renderCaddyRequests();
+      renderCaddyBoardPosts();
+      loadCaddyDashboard();
+    }
+  }
+}
+
+// Auth State Change listener for Social Logins (Google, FB, Line)
+function initSupabaseAuthListener() {
+  if (!isSupabaseActive) return;
+  
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN' && session && session.user) {
+      const user = session.user;
+      const socialName = user.user_metadata.full_name || user.email.split('@')[0];
+      const socialAvatar = user.user_metadata.avatar_url || "assets/caddy_avatar.png";
+      const socialPhone = user.phone || "";
+      
+      state.loggedInUser = {
+        name: socialName,
+        role: state.activeRole,
+        phone: socialPhone,
+        avatar: socialAvatar
+      };
+      
+      saveToLocalStorage();
+      showToast(`👋 ยินดีต้อนรับคุณ ${socialName} เข้าสู่ระบบแล้วค่ะ!`, "success");
+      
+      if (dom.loginGate) dom.loginGate.style.display = 'none';
+      refreshViews();
+    }
+  });
+}
+
+// Handlers for Social Logins
+async function handleSocialLogin(provider) {
+  if (!isSupabaseActive) {
+    const mockName = `คุณ ${provider} (จำลองระบบ)`;
+    state.loggedInUser = {
+      name: mockName,
+      role: state.activeRole,
+      phone: "089-1112222",
+      avatar: "assets/caddy_avatar.png"
+    };
+    saveToLocalStorage();
+    showToast(`✨ จำลองเชื่อมต่อ ${provider} Login สำเร็จ!`, "success");
+    if (dom.loginGate) dom.loginGate.style.display = 'none';
+    refreshViews();
+    return;
+  }
+
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: provider.toLowerCase(),
+      options: {
+        redirectTo: window.location.origin + window.location.pathname
+      }
+    });
+    if (error) throw error;
+  } catch (err) {
+    console.error("Social login error:", err);
+    showToast("เข้าสู่ระบบล้มเหลว: " + err.message, "error");
+  }
+}
+
 // --- DOM elements ---
 let dom = {};
 
@@ -384,6 +571,7 @@ function initDOMElements() {
     btnSimulateReminder: document.getElementById('btnSimulateReminder'),
     googleLoginBtn: document.getElementById('googleLoginBtn'),
     fbLoginBtn: document.getElementById('fbLoginBtn'),
+    lineLoginBtn: document.getElementById('lineLoginBtn'),
     headerSessionInfo: document.getElementById('headerSessionInfo'),
     sessionUserBadge: document.getElementById('sessionUserBadge'),
     logoutBtn: document.getElementById('logoutBtn'),
@@ -608,7 +796,7 @@ function initLoginGate() {
 
   // New Caddy Submit
   if (dom.newCaddyRegForm) {
-    dom.newCaddyRegForm.onsubmit = (e) => {
+    dom.newCaddyRegForm.onsubmit = async (e) => {
       e.preventDefault();
       const name = dom.regCaddyName.value.trim();
       const club = dom.regCaddyClub.value.trim();
@@ -641,13 +829,39 @@ function initLoginGate() {
         reviews: []
       };
 
+      if (isSupabaseActive) {
+        const dbCaddyData = {
+          name: newCaddy.name,
+          avatar: newCaddy.avatar,
+          rating: newCaddy.rating,
+          club: newCaddy.club,
+          fee: newCaddy.fee,
+          line_id: newCaddy.lineId,
+          lat: newCaddy.lat,
+          lng: newCaddy.lng,
+          address: newCaddy.address,
+          traits: newCaddy.traits,
+          bio: newCaddy.bio,
+          bg_default: newCaddy.bgDefault,
+          availability: newCaddy.availability
+        };
+        const { data, error } = await supabase.from('caddies').insert([dbCaddyData]).select();
+        if (error) {
+          showToast("เกิดข้อผิดพลาดในการลงทะเบียนฐานข้อมูล: " + error.message, "error");
+          return;
+        }
+        if (data && data[0]) {
+          newCaddy.id = data[0].id;
+        }
+      }
+
       state.caddies.push(newCaddy);
-      state.caddyProfileId = newId;
+      state.caddyProfileId = newCaddy.id;
       saveToLocalStorage();
       
       // Update UI elements
       populateCaddyDropdown();
-      dom.loginCaddySelect.value = newId;
+      dom.loginCaddySelect.value = newCaddy.id;
       
       // Reset registration form UI
       dom.caddyRegistrationFormPanel.style.display = 'none';
@@ -671,28 +885,13 @@ function initLoginGate() {
   dom.fbLoginBtn.onclick = () => {
     handleSocialLogin('Facebook');
   };
-}
 
-function handleSocialLogin(provider) {
-  const btn = provider === 'Google' ? dom.googleLoginBtn : dom.fbLoginBtn;
-  const originalHtml = btn.innerHTML;
-  
-  // Show loading state
-  btn.disabled = true;
-  btn.innerHTML = `<span class="spinner spinner-primary"></span> เชื่อมต่อ...`;
-  
-  setTimeout(() => {
-    btn.disabled = false;
-    btn.innerHTML = originalHtml;
-    
-    if (activeLoginTab === 'golfer') {
-      const golferName = provider === 'Google' ? 'คุณ สมชาย (Google Gmail)' : 'คุณ สมชาย (Facebook)';
-      loginAs('golfer', golferName, `${provider.toLowerCase()}@gmail.com`);
-    } else {
-      const caddyName = provider === 'Google' ? 'แคดดี้ เมย์ (Google Gmail)' : 'แคดดี้ เมย์ (Facebook)';
-      loginAs('caddy', caddyName, 'Nikanti Golf Club');
-    }
-  }, 1000);
+  // LINE Social Login click
+  if (dom.lineLoginBtn) {
+    dom.lineLoginBtn.onclick = () => {
+      handleSocialLogin('Line');
+    };
+  }
 }
 
 function loginAs(role, name, detail) {
@@ -1615,7 +1814,7 @@ function triggerLineOaNotification(message) {
 }
 
 
-function handleBookingSubmit(e) {
+async function handleBookingSubmit(e) {
   e.preventDefault();
   
   const caddyId = parseInt(dom.bookingCaddyId.value);
@@ -1642,8 +1841,32 @@ function handleBookingSubmit(e) {
   );
 
   if (alreadyBooked) {
-    showToast("แคดดี้ท่านี้มีคิวงานที่ได้รับการยืนยันในช่วงเวลานี้แล้วค่ะ", "warning");
+    showToast("แคดดี้ท่านนี้มีคิวงานที่ได้รับการยืนยันในช่วงเวลานี้แล้วค่ะ", "warning");
     return;
+  }
+
+  if (isSupabaseActive) {
+    const dbBookingData = {
+      caddy_id: request.caddyId,
+      caddy_name: request.caddyName,
+      golfer_name: request.golferName,
+      golfer_phone: state.loggedInUser ? state.loggedInUser.phone : "",
+      date: request.date,
+      time_slot: request.timeSlot,
+      golf_club: request.golfClub,
+      tee_time: request.teeTime,
+      status: request.status,
+      fee: caddy ? caddy.fee : 450
+    };
+    
+    const { data, error } = await supabase.from('bookings').insert([dbBookingData]).select();
+    if (error) {
+      showToast("เกิดข้อผิดพลาดในการบันทึกการจอง: " + error.message, "error");
+      return;
+    }
+    if (data && data[0]) {
+      request.id = data[0].id;
+    }
   }
 
   state.bookings.push(request);
@@ -1730,7 +1953,7 @@ function updateLineOaUI() {
 }
 
 // --- Bulletin Board Functions ---
-function handleBoardSubmit(e) {
+async function handleBoardSubmit(e) {
   e.preventDefault();
   
   const club = dom.boardClubSelect.value;
@@ -1753,6 +1976,26 @@ function handleBoardSubmit(e) {
     notes: notes || "หาแคดดี้อารมณ์ดี บริการดีครับ",
     applicants: []
   };
+
+  if (isSupabaseActive) {
+    const dbPostData = {
+      golfer_name: post.golferName,
+      golf_club: post.golfClub,
+      date: post.date,
+      tee_time: post.teeTime,
+      notes: post.notes,
+      applicants: post.applicants
+    };
+    
+    const { data, error } = await supabase.from('board_posts').insert([dbPostData]).select();
+    if (error) {
+      showToast("เกิดข้อผิดพลาดในการลงประกาศ: " + error.message, "error");
+      return;
+    }
+    if (data && data[0]) {
+      post.id = data[0].id;
+    }
+  }
   
   state.boardPosts.unshift(post);
   saveToLocalStorage();
@@ -3158,6 +3401,10 @@ window.addEventListener('DOMContentLoaded', () => {
   initDOMElements();
   initMapSimulatorEvents();
   initRegMapSimulatorEvents();
+  
+  // Initialize Supabase Auth & Sync data
+  initSupabaseAuthListener();
+  fetchSupabaseData();
 
   // Setup Role Navigation Click Handlers
   dom.roleBtns.forEach(btn => {
